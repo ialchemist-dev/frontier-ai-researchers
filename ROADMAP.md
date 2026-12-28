@@ -30,7 +30,7 @@
 - [ ] **Identity Review:** Approve manual merge/keep-separate decisions for the `15` shared normalized name strings (Anthropic ↔ OpenAI).
 - [ ] **Licensing:** Choose code license (`Apache-2.0` recommended) + registry data license (`CC-BY-4.0` vs `CC0-1.0`).
 - [ ] **MCP SDK Pin:** Approve Phase 1 install/test environment to verify exact PyPI pin (`mcp>=2.0,<3` vs `mcp>=1.27.2,<2`) and client compatibility matrix.
-- [ ] **Public Launch Timing:** Private initial repository approved; confirm when to publish publicly and enable a public contact/takedown channel.
+- [ ] **Public Launch Timing:** Public initial design repository approved; confirm production dataset launch and enable a public contact/takedown channel.
 
 ## Ongoing Maintenance Cadence (Post-v0.1)
 

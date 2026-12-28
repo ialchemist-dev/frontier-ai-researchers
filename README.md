@@ -1,12 +1,12 @@
 # Frontier AI Researchers
 
-**Status:** Phase 0 — Design & Offline Schema Validation Complete (private initialization; no real dataset import, live fetching, or operational MCP server).
+**Status:** Phase 0 — Design & Offline Schema Validation Complete (public design initialization; no real dataset import, live fetching, or operational MCP server).
 
 An independent, open-source-ready public registry of frontier AI researchers and practitioners, their verified professional writing sources (personal blogs, newsletters, and RSS/Atom feeds), and a thin read-only **Model Context Protocol (MCP)** server backed by immutable static snapshots.
 
 ## Why This Exists
 
-- **Independent resource, not a private dump:** Decoupled from Focu or any owner's running machine. The planned public registry will support CSV/JSON/OPML/SQLite artifacts and a read-only MCP server. This initial private repository contains design and synthetic fixtures only.
+- **Independent resource, not a private dump:** Decoupled from Focu or any owner's running machine. The planned public registry will support CSV/JSON/OPML/SQLite artifacts and a read-only MCP server. This initial public repository contains design and synthetic fixtures only.
 - **Evidence-backed and explicitly uncertain:** Every affiliation (`confirmed_current`, `alumni`, `uncertain`) and source (`verified_feed`, `blog_no_feed`, `personal_site_only`, `no_public_blog_found`, `ambiguous`, `access_denied`, `stale`, `gone`, `opted_out`) carries provenance and `evidence_checked_at`. Missing, stale, or blocked sources are labeled explicitly instead of guessed.
 - **Metadata only, respectful by design:** Indexes only publicly published URLs, plain-text titles, reported publication dates, and health status. Zero raw HTML, zero scraped article bodies, zero personal emails/phones/addresses, and zero bot-protection bypasses.
 
@@ -99,4 +99,4 @@ python3 scripts/validate_design_fixtures.py
 
 ## License
 
-Pending owner approval before publication (recommended pairing in [`POLICIES.md`](POLICIES.md): `Apache-2.0` for code/schemas + `CC-BY-4.0` or `CC0-1.0` for registry metadata).
+License selection is pending; public visibility is not a license grant (recommended pairing in [`POLICIES.md`](POLICIES.md): `Apache-2.0` for code/schemas + `CC-BY-4.0` or `CC0-1.0` for registry metadata).

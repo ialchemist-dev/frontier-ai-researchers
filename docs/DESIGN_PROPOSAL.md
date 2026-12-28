@@ -20,7 +20,7 @@ Publish a clear, durable, publicly useful index of frontier AI researchers and p
 - **No owner-Mac dependency** for freshness or availability.
 - **Metadata only** — no raw HTML, scraped article bodies, personal emails/phones/home addresses, health/family notes, or bot-protection bypasses.
 - Zero changes to the Focu project or the separate seed research workspace during design.
-- Phase 0 performed zero installs or live fetches; initial remote synchronization is private only.
+- Phase 0 performed zero installs or live fetches; initial design and synthetic fixtures are publicly visible; no real dataset imported.
 
 ### Reconciled Seed Dataset Counts (Read-Only Reference, As-of `2026-12-24`)
 
@@ -101,7 +101,7 @@ Publish a clear, durable, publicly useful index of frontier AI researchers and p
 1. **Scope & default filters:** Include all `455` current affiliation records (tagged by `role_track`) or seed only technical researchers/engineers first? Should `alumni` and `uncertain` records be included in the initial registry with explicit status flags?
 2. **Cross-lab identity review:** Review and approve manual merge/keep-separate decisions for the `15` shared normalized name strings (`637` rows / `622` distinct normalized names) before generating org-independent `person_id`s.
 3. **Licensing pairing:** Approve `Apache-2.0` (code/schemas) + `CC-BY-4.0` or `CC0-1.0` (registry metadata), plus takedown contact channel.
-4. **Phase 1 environment & remote:** Authorize installing `mcp` (testing `>=2.0,<3` vs `>=1.27.2,<2`) and Python 3.11+ in a local venv, and confirm when to create a public GitHub repository.
+4. **Phase 1 environment & remote:** Authorize installing `mcp` (testing `>=2.0,<3` vs `>=1.27.2,<2`) and Python 3.11+ in a local venv, and confirm production dataset launch; the initial design repository is public.
 
 ### Non-Goals
 - Exhaustive tracking of every employee at frontier AI labs.
