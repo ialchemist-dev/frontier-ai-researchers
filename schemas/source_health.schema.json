@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frontier-ai-researchers.example/schemas/source_health.schema.json",
+  "title": "Frontier AI Researcher Source Health Record",
+  "description": "Operational health, conditional-GET cache metadata, and staleness state for a registered source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_id",
+    "person_id",
+    "status",
+    "last_checked_at",
+    "last_success_at",
+    "http_status",
+    "etag",
+    "last_modified",
+    "consecutive_failures",
+    "stale",
+    "stale_reason",
+    "fetch_policy"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^s_[a-z0-9-]+_[a-f0-9]{8}$"
+    },
+    "person_id": {
+      "type": "string",
+      "pattern": "^p_[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "healthy",
+        "not_modified",
+        "stale",
+        "access_denied",
+        "error",
+        "disabled",
+        "no_feed"
+      ]
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "last_success_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "http_status": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 100,
+      "maximum": 599
+    },
+    "etag": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "last_modified": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "consecutive_failures": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stale": {
+      "type": "boolean"
+    },
+    "stale_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "snapshot_expired",
+        "feed_failing",
+        "no_recent_success",
+        "evidence_aged",
+        "access_denied",
+        null
+      ]
+    },
+    "fetch_policy": {
+      "type": "string",
+      "enum": [
+        "rss_conditional_get",
+        "site_only_opt_in",
+        "disabled"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stale": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stale_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stale": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "stale_reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

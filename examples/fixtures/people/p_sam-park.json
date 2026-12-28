@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1.0",
+  "person_id": "p_sam-park",
+  "canonical_name": "Sam Park",
+  "aliases": [],
+  "role_track": "policy_governance_econ",
+  "topics": [
+    "ai-governance",
+    "frontier-policy"
+  ],
+  "affiliations": [
+    {
+      "org_id": "openai",
+      "status": "confirmed_current",
+      "confidence": "medium",
+      "role_title": "Policy Analyst",
+      "team_or_group": "Policy",
+      "evidence_url": "https://sampark.example/profile",
+      "evidence_checked_at": "2026-12-24",
+      "start_date": "2025-09-01",
+      "end_date": null,
+      "notes": "Synthetic fixture: explicit non-technical role track with no public blog found."
+    }
+  ],
+  "external_ids": {
+    "orcid": null,
+    "openalex_author_id": null,
+    "github_login": null,
+    "legacy_import_ids": [
+      "oai_sam-park_00000005"
+    ]
+  },
+  "sources": [
+    {
+      "source_id": "s_sam-park_39013f9e",
+      "person_id": "p_sam-park",
+      "kind": "none",
+      "hosting_type": "none",
+      "site_url": null,
+      "feed_url": null,
+      "feed_format": "none",
+      "status": "no_public_blog_found",
+      "fetch_policy": "disabled",
+      "identity_evidence_url": null,
+      "evidence_checked_at": "2026-12-24",
+      "multi_author_shared_domain": false
+    }
+  ],
+  "record_provenance": {
+    "created_at": "2026-12-27",
+    "updated_at": "2026-12-27",
+    "evidence_checked_at": "2026-12-24",
+    "qa_status": "synthetic_fixture"
+  }
+}

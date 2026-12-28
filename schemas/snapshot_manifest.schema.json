@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frontier-ai-researchers.example/schemas/snapshot_manifest.schema.json",
+  "title": "Frontier AI Researcher Snapshot Manifest",
+  "description": "Immutable manifest published alongside versioned static snapshots for integrity checking and staleness calculation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_id",
+    "generated_at",
+    "registry_commit",
+    "collector_version",
+    "fixture_mode",
+    "staleness_sla_hours",
+    "counts",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "0.1.0"
+    },
+    "snapshot_id": {
+      "type": "string",
+      "pattern": "^snap_[0-9]{8}T[0-9]{6}Z(?:_[a-z0-9-]+)?$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "registry_commit": {
+      "type": "string",
+      "pattern": "^([a-f0-9]{7,40}|synthetic-phase0)$"
+    },
+    "collector_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "fixture_mode": {
+      "type": "string",
+      "enum": [
+        "production",
+        "synthetic_fixture"
+      ]
+    },
+    "staleness_sla_hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 720
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "people_total",
+        "sources_total",
+        "verified_feeds_total",
+        "items_total",
+        "unhealthy_sources_total"
+      ],
+      "properties": {
+        "people_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sources_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verified_feeds_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unhealthy_sources_total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

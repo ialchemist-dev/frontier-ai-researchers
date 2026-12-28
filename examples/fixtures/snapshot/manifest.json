@@ -1,0 +1,28 @@
+{
+  "schema_version": "0.1.0",
+  "snapshot_id": "snap_20261227T180000Z_synthetic",
+  "generated_at": "2026-12-27T18:00:00Z",
+  "registry_commit": "synthetic-phase0",
+  "collector_version": "0.1.0-design-fixture",
+  "fixture_mode": "synthetic_fixture",
+  "staleness_sla_hours": 24,
+  "counts": {
+    "people_total": 4,
+    "sources_total": 5,
+    "verified_feeds_total": 2,
+    "items_total": 4,
+    "unhealthy_sources_total": 2
+  },
+  "artifacts": [
+    {
+      "path": "examples/fixtures/snapshot/latest_updates.json",
+      "sha256": "a60019bedb0fdaca81194ff51a554188a500da80df2033ee0f1a257e9a32ffee",
+      "bytes": 2254
+    },
+    {
+      "path": "examples/fixtures/snapshot/source_health.json",
+      "sha256": "f536f3b67dd75642e52ce55f6504fea3b248fe7a44b8e95930c2579eda37652a",
+      "bytes": 1981
+    }
+  ]
+}

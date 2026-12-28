@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1.0",
+  "person_id": "p_priya-nair",
+  "canonical_name": "Priya Nair",
+  "aliases": [],
+  "role_track": "technical_researcher",
+  "topics": [
+    "scaling-laws",
+    "pretraining"
+  ],
+  "affiliations": [
+    {
+      "org_id": "anthropic",
+      "status": "uncertain",
+      "confidence": "medium",
+      "role_title": "Researcher (unconfirmed current)",
+      "team_or_group": null,
+      "evidence_url": "https://priyanair.example/bio",
+      "evidence_checked_at": "2026-04-01",
+      "start_date": null,
+      "end_date": null,
+      "notes": "Synthetic fixture: evidence older than 180 days; flagged uncertain and stale."
+    }
+  ],
+  "external_ids": {
+    "orcid": null,
+    "openalex_author_id": "A9000000001",
+    "github_login": null,
+    "legacy_import_ids": [
+      "anth_priya-nair_00000004"
+    ]
+  },
+  "sources": [
+    {
+      "source_id": "s_priya-nair_363abca2",
+      "person_id": "p_priya-nair",
+      "kind": "personal_blog",
+      "hosting_type": "independent_domain",
+      "site_url": "https://priyanair.example/",
+      "feed_url": "https://priyanair.example/atom.xml",
+      "feed_format": "atom",
+      "status": "verified_feed",
+      "fetch_policy": "rss_conditional_get",
+      "identity_evidence_url": "https://priyanair.example/bio",
+      "evidence_checked_at": "2026-04-01",
+      "multi_author_shared_domain": false
+    }
+  ],
+  "record_provenance": {
+    "created_at": "2026-12-27",
+    "updated_at": "2026-12-27",
+    "evidence_checked_at": "2026-04-01",
+    "qa_status": "synthetic_fixture"
+  }
+}

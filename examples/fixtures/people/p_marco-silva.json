@@ -1,0 +1,69 @@
+{
+  "schema_version": "0.1.0",
+  "person_id": "p_marco-silva",
+  "canonical_name": "Marco Silva",
+  "aliases": [],
+  "role_track": "research_engineer_infra",
+  "topics": [
+    "distributed-systems",
+    "inference"
+  ],
+  "affiliations": [
+    {
+      "org_id": "openai",
+      "status": "confirmed_current",
+      "confidence": "high",
+      "role_title": "Staff Systems Engineer",
+      "team_or_group": "Inference Infrastructure",
+      "evidence_url": "https://marcosilva.example/",
+      "evidence_checked_at": "2026-12-24",
+      "start_date": "2024-01-15",
+      "end_date": null,
+      "notes": "Synthetic fixture: demonstrates blog without feed plus access-denied platform newsletter."
+    }
+  ],
+  "external_ids": {
+    "orcid": null,
+    "openalex_author_id": null,
+    "github_login": "msilva-example",
+    "legacy_import_ids": [
+      "oai_marco-silva_00000003"
+    ]
+  },
+  "sources": [
+    {
+      "source_id": "s_marco-silva_320f27c1",
+      "person_id": "p_marco-silva",
+      "kind": "personal_blog",
+      "hosting_type": "independent_domain",
+      "site_url": "https://marcosilva.example/notes",
+      "feed_url": null,
+      "feed_format": "none",
+      "status": "blog_no_feed",
+      "fetch_policy": "disabled",
+      "identity_evidence_url": "https://marcosilva.example/",
+      "evidence_checked_at": "2026-12-24",
+      "multi_author_shared_domain": false
+    },
+    {
+      "source_id": "s_marco-silva_e1dadc4f",
+      "person_id": "p_marco-silva",
+      "kind": "newsletter",
+      "hosting_type": "third_party_platform",
+      "site_url": "https://newsletter.example/marco",
+      "feed_url": null,
+      "feed_format": "none",
+      "status": "access_denied",
+      "fetch_policy": "disabled",
+      "identity_evidence_url": "https://marcosilva.example/",
+      "evidence_checked_at": "2026-12-24",
+      "multi_author_shared_domain": false
+    }
+  ],
+  "record_provenance": {
+    "created_at": "2026-12-27",
+    "updated_at": "2026-12-27",
+    "evidence_checked_at": "2026-12-24",
+    "qa_status": "synthetic_fixture"
+  }
+}

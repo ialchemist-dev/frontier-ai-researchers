@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.1.0",
+  "person_id": "p_ada-lin",
+  "canonical_name": "Ada Lin",
+  "aliases": [
+    "A. Lin"
+  ],
+  "role_track": "technical_researcher",
+  "topics": [
+    "interpretability",
+    "mechanistic-analysis",
+    "evaluations"
+  ],
+  "affiliations": [
+    {
+      "org_id": "anthropic",
+      "status": "confirmed_current",
+      "confidence": "high",
+      "role_title": "Research Scientist",
+      "team_or_group": "Interpretability",
+      "evidence_url": "https://adalin.example/about",
+      "evidence_checked_at": "2026-12-24",
+      "start_date": "2025-03-01",
+      "end_date": null,
+      "notes": "Synthetic fixture: self-attested affiliation bio used to model multi-lab move."
+    },
+    {
+      "org_id": "openai",
+      "status": "alumni",
+      "confidence": "high",
+      "role_title": "Former Research Engineer",
+      "team_or_group": "Evaluations",
+      "evidence_url": "https://adalin.example/cv",
+      "evidence_checked_at": "2026-12-24",
+      "start_date": "2023-06-01",
+      "end_date": "2025-02-01",
+      "notes": "Synthetic fixture: retains single org-independent person_id across affiliations."
+    }
+  ],
+  "external_ids": {
+    "orcid": "0000-0000-0000-0001",
+    "openalex_author_id": null,
+    "github_login": "adalin-example",
+    "legacy_import_ids": [
+      "anth_ada-lin_00000001",
+      "oai_ada-lin_00000002"
+    ]
+  },
+  "sources": [
+    {
+      "source_id": "s_ada-lin_e422d85f",
+      "person_id": "p_ada-lin",
+      "kind": "personal_blog",
+      "hosting_type": "independent_domain",
+      "site_url": "https://adalin.example/",
+      "feed_url": "https://adalin.example/feed.xml",
+      "feed_format": "rss",
+      "status": "verified_feed",
+      "fetch_policy": "rss_conditional_get",
+      "identity_evidence_url": "https://adalin.example/about",
+      "evidence_checked_at": "2026-12-24",
+      "multi_author_shared_domain": false
+    }
+  ],
+  "record_provenance": {
+    "created_at": "2026-12-27",
+    "updated_at": "2026-12-27",
+    "evidence_checked_at": "2026-12-24",
+    "qa_status": "synthetic_fixture"
+  }
+}

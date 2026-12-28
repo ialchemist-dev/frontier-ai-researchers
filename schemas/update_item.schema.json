@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frontier-ai-researchers.example/schemas/update_item.schema.json",
+  "title": "Frontier AI Researcher Public Update Item (Metadata Only)",
+  "description": "Compact metadata citation for a publicly published post or essay. Never stores raw HTML, article bodies, paywalled content, or guessed publication dates.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "item_id",
+    "source_id",
+    "person_id",
+    "title",
+    "canonical_url",
+    "published_at",
+    "published_at_precision",
+    "updated_at",
+    "fetched_at",
+    "first_seen_at",
+    "topics",
+    "content_policy"
+  ],
+  "properties": {
+    "item_id": {
+      "type": "string",
+      "pattern": "^i_s_[a-z0-9-]+_[a-f0-9]{8}_[a-f0-9]{12}$",
+      "description": "Deterministic ID: i_<source_id>_<first 12 hex of SHA-256(canonical_url)>."
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^s_[a-z0-9-]+_[a-f0-9]{8}$"
+    },
+    "person_id": {
+      "type": "string",
+      "pattern": "^p_[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "Plain-text title only (no raw HTML tags)."
+    },
+    "canonical_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "published_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)$",
+      "description": "Feed-reported publication timestamp (UTC RFC 3339 or YYYY-MM-DD). Must be null when published_at_precision is unknown; never copy fetched_at."
+    },
+    "published_at_precision": {
+      "type": "string",
+      "enum": [
+        "exact",
+        "date_only",
+        "unknown"
+      ]
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2}|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)$"
+    },
+    "fetched_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "first_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      },
+      "uniqueItems": true
+    },
+    "content_policy": {
+      "type": "string",
+      "const": "metadata_only"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "published_at_precision": {
+            "const": "unknown"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "published_at": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "published_at_precision": {
+            "const": "exact"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "published_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "published_at_precision": {
+            "const": "date_only"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "published_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        }
+      }
+    }
+  ]
+}

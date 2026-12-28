@@ -1,0 +1,288 @@
+{
+  "schema_version": "0.1.0",
+  "fixture_mode": "synthetic_fixture",
+  "snapshot_id": "snap_20261227T180000Z_synthetic",
+  "as_of_utc": "2026-12-27T18:00:00Z",
+  "tools": {
+    "list_people": {
+      "request": {
+        "company": "anthropic",
+        "role_track": "technical_researcher",
+        "query": null,
+        "affiliation_status": null,
+        "limit": 10,
+        "cursor": null
+      },
+      "response": {
+        "snapshot_id": "snap_20261227T180000Z_synthetic",
+        "total_matched": 2,
+        "items": [
+          {
+            "person_id": "p_ada-lin",
+            "canonical_name": "Ada Lin",
+            "role_track": "technical_researcher",
+            "topics": [
+              "interpretability",
+              "mechanistic-analysis",
+              "evaluations"
+            ],
+            "matching_affiliation": {
+              "org_id": "anthropic",
+              "status": "confirmed_current",
+              "confidence": "high",
+              "role_title": "Research Scientist",
+              "evidence_checked_at": "2026-12-24",
+              "affiliation_stale": false
+            },
+            "source_statuses": [
+              "verified_feed"
+            ],
+            "verified_feed_count": 1
+          },
+          {
+            "person_id": "p_priya-nair",
+            "canonical_name": "Priya Nair",
+            "role_track": "technical_researcher",
+            "topics": [
+              "scaling-laws",
+              "pretraining"
+            ],
+            "matching_affiliation": {
+              "org_id": "anthropic",
+              "status": "uncertain",
+              "confidence": "medium",
+              "role_title": "Researcher (unconfirmed current)",
+              "evidence_checked_at": "2026-04-01",
+              "affiliation_stale": true
+            },
+            "source_statuses": [
+              "verified_feed"
+            ],
+            "verified_feed_count": 1
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    "get_person": {
+      "request": {
+        "person_id": "p_ada-lin"
+      },
+      "response": {
+        "snapshot_id": "snap_20261227T180000Z_synthetic",
+        "person_id": "p_ada-lin",
+        "canonical_name": "Ada Lin",
+        "aliases": [
+          "A. Lin"
+        ],
+        "role_track": "technical_researcher",
+        "topics": [
+          "interpretability",
+          "mechanistic-analysis",
+          "evaluations"
+        ],
+        "affiliations": [
+          {
+            "org_id": "anthropic",
+            "status": "confirmed_current",
+            "confidence": "high",
+            "role_title": "Research Scientist",
+            "team_or_group": "Interpretability",
+            "evidence_url": "https://adalin.example/about",
+            "evidence_checked_at": "2026-12-24",
+            "start_date": "2025-03-01",
+            "end_date": null,
+            "affiliation_stale": false
+          },
+          {
+            "org_id": "openai",
+            "status": "alumni",
+            "confidence": "high",
+            "role_title": "Former Research Engineer",
+            "team_or_group": "Evaluations",
+            "evidence_url": "https://adalin.example/cv",
+            "evidence_checked_at": "2026-12-24",
+            "start_date": "2023-06-01",
+            "end_date": "2025-02-01",
+            "affiliation_stale": false
+          }
+        ],
+        "sources": [
+          {
+            "source_id": "s_ada-lin_e422d85f",
+            "kind": "personal_blog",
+            "hosting_type": "independent_domain",
+            "site_url": "https://adalin.example/",
+            "feed_url": "https://adalin.example/feed.xml",
+            "status": "verified_feed",
+            "health_status": "healthy",
+            "last_checked_at": "2026-12-27T18:00:00Z",
+            "last_success_at": "2026-12-27T18:00:00Z",
+            "stale": false,
+            "stale_reason": null
+          }
+        ],
+        "qa_status": "synthetic_fixture",
+        "evidence_checked_at": "2026-12-24"
+      }
+    },
+    "latest_updates": {
+      "request": {
+        "person_id": null,
+        "company": null,
+        "role_track": null,
+        "topic": null,
+        "affiliation_status": null,
+        "days": null,
+        "limit": 2,
+        "cursor": null
+      },
+      "response": {
+        "snapshot_id": "snap_20261227T180000Z_synthetic",
+        "total_matched": 4,
+        "items": [
+          {
+            "item_id": "i_s_ada-lin_e422d85f_6020eb1cc389",
+            "source_id": "s_ada-lin_e422d85f",
+            "person_id": "p_ada-lin",
+            "canonical_name": "Ada Lin",
+            "title": "Notes on Sparse Feature Stability Across Checkpoints",
+            "canonical_url": "https://adalin.example/posts/sparse-features-2026",
+            "published_at": "2026-12-20T16:30:00Z",
+            "published_at_precision": "exact",
+            "fetched_at": "2026-12-27T18:00:00Z",
+            "source_stale": false,
+            "source_stale_reason": null,
+            "topics": [
+              "interpretability",
+              "mechanistic-analysis"
+            ]
+          },
+          {
+            "item_id": "i_s_ada-lin_e422d85f_77ca184d6005",
+            "source_id": "s_ada-lin_e422d85f",
+            "person_id": "p_ada-lin",
+            "canonical_name": "Ada Lin",
+            "title": "Measuring Evaluation Variance in Small Benchmarks",
+            "canonical_url": "https://adalin.example/posts/eval-variance-notes",
+            "published_at": "2026-12-10T09:15:00Z",
+            "published_at_precision": "exact",
+            "fetched_at": "2026-12-27T18:00:00Z",
+            "source_stale": false,
+            "source_stale_reason": null,
+            "topics": [
+              "evaluations"
+            ]
+          }
+        ],
+        "next_cursor": "eyJvZmZzZXQiOjIsInNuYXBzaG90X2lkIjoic25hcF8yMDI2MTIyN1QxODAwMDBaX3N5bnRoZXRpYyJ9",
+        "snapshot_stale": false,
+        "content_policy": "metadata_only"
+      }
+    },
+    "latest_updates_page2_and_unknown_date": {
+      "request": {
+        "person_id": null,
+        "company": null,
+        "role_track": null,
+        "topic": null,
+        "affiliation_status": null,
+        "days": null,
+        "limit": 2,
+        "cursor": "eyJvZmZzZXQiOjIsInNuYXBzaG90X2lkIjoic25hcF8yMDI2MTIyN1QxODAwMDBaX3N5bnRoZXRpYyJ9"
+      },
+      "response": {
+        "snapshot_id": "snap_20261227T180000Z_synthetic",
+        "total_matched": 4,
+        "items": [
+          {
+            "item_id": "i_s_priya-nair_363abca2_d184d8e1f154",
+            "source_id": "s_priya-nair_363abca2",
+            "person_id": "p_priya-nair",
+            "canonical_name": "Priya Nair",
+            "title": "Scaling Laws Recap: Compute-Optimal Tradeoffs",
+            "canonical_url": "https://priyanair.example/notes/scaling-laws-recap",
+            "published_at": "2026-11-28",
+            "published_at_precision": "date_only",
+            "fetched_at": "2026-12-27T18:00:00Z",
+            "source_stale": true,
+            "source_stale_reason": "feed_failing",
+            "topics": [
+              "scaling-laws",
+              "pretraining"
+            ]
+          },
+          {
+            "item_id": "i_s_priya-nair_363abca2_c314ebe30f1b",
+            "source_id": "s_priya-nair_363abca2",
+            "person_id": "p_priya-nair",
+            "canonical_name": "Priya Nair",
+            "title": "Evergreen Reading List on Pretraining Stability",
+            "canonical_url": "https://priyanair.example/notes/undated-reading-list",
+            "published_at": null,
+            "published_at_precision": "unknown",
+            "fetched_at": "2026-12-27T18:00:00Z",
+            "source_stale": true,
+            "source_stale_reason": "feed_failing",
+            "topics": [
+              "pretraining"
+            ]
+          }
+        ],
+        "next_cursor": null,
+        "snapshot_stale": false,
+        "content_policy": "metadata_only"
+      }
+    },
+    "get_source_health": {
+      "request": {
+        "source_id": null,
+        "stale_only": true,
+        "limit": 20,
+        "cursor": null
+      },
+      "response": {
+        "snapshot_id": "snap_20261227T180000Z_synthetic",
+        "snapshot_generated_at": "2026-12-27T18:00:00Z",
+        "staleness_sla_hours": 24,
+        "total_matched": 2,
+        "sources": [
+          {
+            "source_id": "s_marco-silva_e1dadc4f",
+            "person_id": "p_marco-silva",
+            "status": "access_denied",
+            "last_checked_at": "2026-12-27T18:00:00Z",
+            "last_success_at": null,
+            "http_status": 403,
+            "consecutive_failures": 3,
+            "stale": true,
+            "stale_reason": "access_denied",
+            "fetch_policy": "disabled"
+          },
+          {
+            "source_id": "s_priya-nair_363abca2",
+            "person_id": "p_priya-nair",
+            "status": "stale",
+            "last_checked_at": "2026-12-27T18:00:00Z",
+            "last_success_at": "2026-12-10T18:00:00Z",
+            "http_status": 503,
+            "consecutive_failures": 4,
+            "stale": true,
+            "stale_reason": "feed_failing",
+            "fetch_policy": "rss_conditional_get"
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    "rejected_arbitrary_url_error": {
+      "request": {
+        "url": "https://unregistered.example/feed.xml"
+      },
+      "error": {
+        "code": "UNSUPPORTED_PARAMETER",
+        "message": "Arbitrary URL fetching is disabled. Query registered people and sources by ID, company, role_track, or topic."
+      }
+    }
+  }
+}

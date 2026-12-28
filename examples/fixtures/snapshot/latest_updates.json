@@ -1,0 +1,68 @@
+[
+  {
+    "item_id": "i_s_ada-lin_e422d85f_6020eb1cc389",
+    "source_id": "s_ada-lin_e422d85f",
+    "person_id": "p_ada-lin",
+    "title": "Notes on Sparse Feature Stability Across Checkpoints",
+    "canonical_url": "https://adalin.example/posts/sparse-features-2026",
+    "published_at": "2026-12-20T16:30:00Z",
+    "published_at_precision": "exact",
+    "updated_at": null,
+    "fetched_at": "2026-12-27T18:00:00Z",
+    "first_seen_at": "2026-12-21T06:00:00Z",
+    "topics": [
+      "interpretability",
+      "mechanistic-analysis"
+    ],
+    "content_policy": "metadata_only"
+  },
+  {
+    "item_id": "i_s_ada-lin_e422d85f_77ca184d6005",
+    "source_id": "s_ada-lin_e422d85f",
+    "person_id": "p_ada-lin",
+    "title": "Measuring Evaluation Variance in Small Benchmarks",
+    "canonical_url": "https://adalin.example/posts/eval-variance-notes",
+    "published_at": "2026-12-10T09:15:00Z",
+    "published_at_precision": "exact",
+    "updated_at": "2026-12-11T12:00:00Z",
+    "fetched_at": "2026-12-27T18:00:00Z",
+    "first_seen_at": "2026-12-10T18:00:00Z",
+    "topics": [
+      "evaluations"
+    ],
+    "content_policy": "metadata_only"
+  },
+  {
+    "item_id": "i_s_priya-nair_363abca2_d184d8e1f154",
+    "source_id": "s_priya-nair_363abca2",
+    "person_id": "p_priya-nair",
+    "title": "Scaling Laws Recap: Compute-Optimal Tradeoffs",
+    "canonical_url": "https://priyanair.example/notes/scaling-laws-recap",
+    "published_at": "2026-11-28",
+    "published_at_precision": "date_only",
+    "updated_at": null,
+    "fetched_at": "2026-12-27T18:00:00Z",
+    "first_seen_at": "2026-11-29T06:00:00Z",
+    "topics": [
+      "scaling-laws",
+      "pretraining"
+    ],
+    "content_policy": "metadata_only"
+  },
+  {
+    "item_id": "i_s_priya-nair_363abca2_c314ebe30f1b",
+    "source_id": "s_priya-nair_363abca2",
+    "person_id": "p_priya-nair",
+    "title": "Evergreen Reading List on Pretraining Stability",
+    "canonical_url": "https://priyanair.example/notes/undated-reading-list",
+    "published_at": null,
+    "published_at_precision": "unknown",
+    "updated_at": null,
+    "fetched_at": "2026-12-27T18:00:00Z",
+    "first_seen_at": "2026-12-01T06:00:00Z",
+    "topics": [
+      "pretraining"
+    ],
+    "content_policy": "metadata_only"
+  }
+]

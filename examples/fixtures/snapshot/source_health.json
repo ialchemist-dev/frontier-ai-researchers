@@ -1,0 +1,72 @@
+[
+  {
+    "source_id": "s_ada-lin_e422d85f",
+    "person_id": "p_ada-lin",
+    "status": "healthy",
+    "last_checked_at": "2026-12-27T18:00:00Z",
+    "last_success_at": "2026-12-27T18:00:00Z",
+    "http_status": 200,
+    "etag": "\"syn-ada-20261227\"",
+    "last_modified": "Sun, 20 Dec 2026 16:30:00 GMT",
+    "consecutive_failures": 0,
+    "stale": false,
+    "stale_reason": null,
+    "fetch_policy": "rss_conditional_get"
+  },
+  {
+    "source_id": "s_marco-silva_320f27c1",
+    "person_id": "p_marco-silva",
+    "status": "no_feed",
+    "last_checked_at": "2026-12-27T18:00:00Z",
+    "last_success_at": null,
+    "http_status": 200,
+    "etag": null,
+    "last_modified": null,
+    "consecutive_failures": 0,
+    "stale": false,
+    "stale_reason": null,
+    "fetch_policy": "disabled"
+  },
+  {
+    "source_id": "s_marco-silva_e1dadc4f",
+    "person_id": "p_marco-silva",
+    "status": "access_denied",
+    "last_checked_at": "2026-12-27T18:00:00Z",
+    "last_success_at": null,
+    "http_status": 403,
+    "etag": null,
+    "last_modified": null,
+    "consecutive_failures": 3,
+    "stale": true,
+    "stale_reason": "access_denied",
+    "fetch_policy": "disabled"
+  },
+  {
+    "source_id": "s_priya-nair_363abca2",
+    "person_id": "p_priya-nair",
+    "status": "stale",
+    "last_checked_at": "2026-12-27T18:00:00Z",
+    "last_success_at": "2026-12-10T18:00:00Z",
+    "http_status": 503,
+    "etag": "\"syn-priya-20261210\"",
+    "last_modified": "Sat, 28 Nov 2026 00:00:00 GMT",
+    "consecutive_failures": 4,
+    "stale": true,
+    "stale_reason": "feed_failing",
+    "fetch_policy": "rss_conditional_get"
+  },
+  {
+    "source_id": "s_sam-park_39013f9e",
+    "person_id": "p_sam-park",
+    "status": "no_feed",
+    "last_checked_at": "2026-12-27T18:00:00Z",
+    "last_success_at": null,
+    "http_status": null,
+    "etag": null,
+    "last_modified": null,
+    "consecutive_failures": 0,
+    "stale": false,
+    "stale_reason": null,
+    "fetch_policy": "disabled"
+  }
+]
