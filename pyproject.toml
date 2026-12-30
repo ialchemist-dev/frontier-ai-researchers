@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "frontier-ai-researchers"
+version = "0.1.0"
+description = "Curated public directory of Anthropic and OpenAI writing sources with a local read-only stdio MCP server and bounded feed refresh CLI."
+readme = "README.md"
+requires-python = ">=3.11"
+# License selection is pending owner approval; do not set a license field yet.
+dependencies = [
+    "mcp==2.4.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+]
+
+[project.scripts]
+frontier-ai-researchers-mcp = "frontier_ai_researchers.mcp_server:main"
+frontier-ai-researchers-refresh = "frontier_ai_researchers.refresh:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/frontier_ai_researchers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
