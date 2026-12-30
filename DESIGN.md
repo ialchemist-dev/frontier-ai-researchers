@@ -1,6 +1,6 @@
 # Technical Design — `frontier-ai-researchers`
 
-**Version:** `0.1.0-design` | **Date:** `2026-12-27` | **Status:** Phase 0 Design (no live fetch, no package install, no real-data import)
+**Version:** `0.1.0` | **Date:** `2026-12-30` | **Status:** Phase 1 local read-only `stdio` MCP (`mcp==2.4.1`) & hardened refresh CLI implemented offline; live smoke & push pending review
 
 ---
 
@@ -30,7 +30,7 @@ frontier-ai-researchers/
 ├── schemas/                     # JSON Schema Draft 2020-12 contracts (Phase 0 complete)
 ├── examples/                    # Synthetic .example fixtures & MCP I/O (Phase 0 complete)
 ├── scripts/                     # Offline validator (Phase 0); importer/builder/collector (Phase 1-2)
-├── src/frontier_researchers/    # Pure stdlib query engine + thin MCP SDK adapter (Phase 1)
+├── src/frontier_ai_researchers/ # Pure stdlib query engine, cache, parser, refresh CLI, thin MCP adapter (Phase 1)
 ├── docs/                        # Proposal and release notes
 ├── DESIGN.md
 ├── POLICIES.md
@@ -134,7 +134,7 @@ Every timestamp has one unambiguous meaning:
 - **HTTP politeness:**
   - Descriptive `User-Agent` with repo URL and contact reference.
   - Conditional GET using persisted `ETag` and `If-Modified-Since` (`304 Not Modified` updates `last_checked_at` and `last_success_at` without re-parsing).
-  - Respect `robots.txt` per host (`Disallow`, `Crawl-Delay`), max 1 concurrent request per host, >= 2s spacing on shared platforms.
+  - Respect `robots.txt` per host (`Disallow`, `Crawl-Delay`), max 1 concurrent request per host, `>= 1.5s` spacing (`>= 2s` optional for shared platforms); fail closed on non-`404`/`410` errors and HTML/challenge `200` responses.
   - `site_only_opt_in` is **disabled by default in v0.1** (RSS/Atom/JSON Feed only).
 - **Hard resource & security limits:**
   - Max `2 MB` response body per feed, `10s` connect/read timeout, max `3` redirects, `https://` only.
@@ -152,14 +152,14 @@ Every timestamp has one unambiguous meaning:
 - Official repo: [`modelcontextprotocol/python-sdk`](https://github.com/modelcontextprotocol/python-sdk)
 - Official run docs: [`docs/run/index.md`](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/run/index.md) (`mcp.run()` is synchronous, blocks for lifecycle, defaults to `stdio`, and must sit under `if __name__ == "__main__":`).
 
-| Track | Constraint | High-Level Server API | Spec / Wire Notes | Status in Phase 0 |
+| Track | Constraint | High-Level Server API | Spec / Wire Notes | Status |
 |---|---|---|---|---|
 | **v1.x maintenance** | `mcp>=1.27.2,<2` | `from mcp.server.fastmcp import FastMCP` | Stateful protocol line; `1.27.2` patches CVE-2026-52869 (auth bypass on SSE/Streamable HTTP) | **UNRESOLVED** — not installed or tested yet |
-| **v2.x current** | `mcp>=2.0,<3` | `from mcp.server import MCPServer` | Aligned with `2026-07-28` stateless MCP spec, `snake_case` fields, native `Client`, Python ≥3.11 | **UNRESOLVED** — exact PyPI version pin & client matrix unverified |
+| **v2.x current** | `mcp==2.4.1` (exact pin in `pyproject.toml` + `uv.lock`) | `from mcp.server import MCPServer` | Aligned with `2026-07-28` stateless MCP spec, `snake_case` fields, native `Client`, Python ≥3.11 | **INSTALLED & TESTED** over `stdio` with official Python SDK `Client` (GUI clients not manually tested yet) |
 
 > **Architectural isolation:** All query logic (`list_people`, `get_person`, `latest_updates`, `get_source_health`, cursor encoding, staleness calculation, URL-parameter rejection) lives in a **pure Python stdlib module** (`query.py`). The MCP SDK wrapper is `<100` lines, so switching between `mcp>=1.27.2,<2` and `mcp>=2.0,<3` after Phase 1 client-matrix testing requires changing only the thin adapter.
 >
-> **Unresolved before Phase 1 release:** (1) exact PyPI version pin (`mcp==...`), (2) tested compatibility matrix across target MCP clients (Claude Desktop, Cursor, Claude Code, Antigravity CLI), and (3) minimum Python version (`3.11+` for v2 vs `3.10+`).
+> **Still unresolved before broader client claims:** (1) tested compatibility matrix across GUI MCP clients (Claude Desktop, Codex, Antigravity CLI — only the official `mcp==2.4.1` Python SDK `stdio` client is automatically tested today), and (2) code/data license pairing (pending owner approval).
 
 ### 7.2 Transport & Snapshot Acquisition Plan
 - **v0.1 (offline MCP serving):** Local `stdio` transport reading strictly **offline** from a local snapshot directory or SQLite file. Zero open network ports, zero outbound HTTP calls, zero SSRF surface, and zero owner-Mac dependency.

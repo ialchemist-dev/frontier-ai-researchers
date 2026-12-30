@@ -1,6 +1,6 @@
 # Project Roadmap & Tracking — `frontier-ai-researchers`
 
-**Last Updated:** `2026-12-27` | **Current Stage:** Phase 0 Complete (Design & Offline QA)
+**Last Updated:** `2026-12-30` | **Current Stage:** Phase 1 Local Implementation Ready (Awaiting Live Smoke & Push Review)
 
 ---
 
@@ -9,7 +9,7 @@
 | Phase | Goal | Status | Exit Gate |
 |---|---|---|---|
 | **Phase 0** | Independent repo design, schemas, synthetic fixtures, policies, offline validator | **DONE** | `python3 scripts/validate_design_fixtures.py` exits `0` |
-| **Phase 1** | Owner decisions, clean seed import (with 15 cross-lab reviews), core stdlib query engine + thin `stdio` MCP adapter | **PENDING DECISIONS** | CI parity checks pass; `0` PII hits; MCP client matrix verified |
+| **Phase 1** | Local read-only `stdio` MCP (`mcp==2.4.1`) over real `registry/people.json`, explicit safe refresh CLI, offline security tests | **LOCAL READY (AWAITING LIVE SMOKE & REVIEW)** | `uv run pytest` passes; root reviews live 1–3 feed smoke & push |
 | **Phase 2** | Bounded GitHub Actions RSS/Atom collector, conditional GET, SSRF/XXE test suite, versioned snapshots | **PLANNED** | Anti-SSRF & backoff tests pass; 7-day dry-run with zero `main` commit spam |
 | **Phase 3** | Public open-source launch (license files, contribution guide, GitHub Releases, optional `uvx` package) | **PLANNED** | Takedown contact live; external contributor PR template verified |
 | **Phase 4** | Expansion (more labs/independent researchers, optional hosted read-only Streamable HTTP MCP, opt-in site monitors) | **FUTURE** | Demand & hosting cost justified |
@@ -29,7 +29,7 @@
 - [ ] **Scope:** Technical researchers + engineers only vs all staff (with `role_track` filter); default visibility of `alumni` and `uncertain` rows.
 - [ ] **Identity Review:** Approve manual merge/keep-separate decisions for the `15` shared normalized name strings (Anthropic ↔ OpenAI).
 - [ ] **Licensing:** Choose code license (`Apache-2.0` recommended) + registry data license (`CC-BY-4.0` vs `CC0-1.0`).
-- [ ] **MCP SDK Pin:** Approve Phase 1 install/test environment to verify exact PyPI pin (`mcp>=2.0,<3` vs `mcp>=1.27.2,<2`) and client compatibility matrix.
+- [x] **MCP SDK Pin:** Pinned exact `mcp==2.4.1` with reproducible `uv.lock` in isolated `.venv`; tested over `stdio` via official SDK `Client` (GUI client matrix still untested).
 - [ ] **Public Launch Timing:** Public initial design repository approved; confirm production dataset launch and enable a public contact/takedown channel.
 
 ## Ongoing Maintenance Cadence (Post-v0.1)
