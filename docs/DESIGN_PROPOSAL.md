@@ -4,7 +4,7 @@
 
 ## Opening Question & Principal Conclusion
 
-**Question:** How should we turn the verified OpenAI and Anthropic public-blog research into a clean, maintainable, open-source repository with a simple MCP server — independent of Focu and independent of an owner's running Mac?
+**Question:** How should we turn the verified OpenAI and Anthropic public-blog research into a clean, maintainable, open-source repository with a simple MCP server that anyone can use?
 
 **Conclusion:** Build `frontier-ai-researchers` as a **Git-backed, PR-editable metadata registry** paired with a **scheduled GitHub Actions bounded RSS/Atom collector** that publishes **immutable versioned static snapshots** (JSON, CSV, OPML, SQLite, SHA-256 manifest), queried by a **thin, read-only MCP server** (`stdio` first, optional hosted Streamable HTTP later). Phase 0 schemas, policies, synthetic fixtures, and an offline validator are complete in this repository; real seed data import is intentionally paused pending four owner decisions below.
 
@@ -16,15 +16,14 @@
 Publish a clear, durable, publicly useful index of frontier AI researchers and practitioners and their professional writing feeds, accessible both as static open-data files (CSV/JSON/OPML/SQLite) and via a minimal standard MCP server.
 
 ### Hard Constraints
-- Independent repository — **not** a Focu dependency and **not** a private dataset dump.
+- Standalone public registry — **not** a private dataset dump.
 - **No owner-Mac dependency** for freshness or availability.
 - **Metadata only** — no raw HTML, scraped article bodies, personal emails/phones/home addresses, health/family notes, or bot-protection bypasses.
-- Zero changes to the Focu project or the separate seed research workspace during design.
 - Phase 0 performed zero installs or live fetches; initial design and synthetic fixtures are publicly visible; no real dataset imported.
 
 ### Reconciled Seed Dataset Counts (Read-Only Reference, As-of `2026-12-24`)
 
-*(Verified from local CSV/OPML/stats files and `FINAL_RELEASE_SIGNOFF.md`; historical note: an earlier Focu test harvest captured `107` articles, which is neither necessarily recent nor exhaustive and serves only as motivation.)*
+*(Aggregate counts from preliminary seed research; the underlying records are not included in this repository.)*
 
 | Metric | Anthropic | OpenAI | Combined (Pre-Dedup) | Notes / Schema Caveats |
 |---|---:|---:|---:|---|
@@ -107,4 +106,3 @@ Publish a clear, durable, publicly useful index of frontier AI researchers and p
 - Exhaustive tracking of every employee at frontier AI labs.
 - Scraping private platforms, LinkedIn, paywalled newsletters, or Cloudflare-blocked pages.
 - Mirroring full-text articles or building a custom vector/RAG backend in v0.1.
-- Coupling back into Focu's internal schema or runtime.
