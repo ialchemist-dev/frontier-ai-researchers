@@ -341,4 +341,3 @@ def test_failed_only_snapshot_reports_no_successful_refresh_not_no_posts(tmp_pat
 
     gp = engine.get_person(feeds[0].person_id)
     assert "has not had a successful refresh yet" in gp["notice"]
-
