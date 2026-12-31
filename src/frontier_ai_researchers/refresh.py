@@ -6,8 +6,9 @@ Security controls:
   returned addresses: non-global, multicast (IPv4/IPv6), reserved, loopback, link-local,
   private, unspecified, site-local, scoped IPv6 zone IDs, mapped/6to4/Teredo IPv6, and NAT64
   prefixes (64:ff9b::/96, 64:ff9b:1::/48).
-- Connects directly to the exact validated public IP while preserving the original hostname
-  for TLS SNI, certificate hostname verification, and HTTP Host header (no DNS rebinding).
+- Connects directly to validated public IPs (trying all validated IPs in order with zero
+  second DNS lookup) while preserving original hostname for TLS SNI, cert verification, and
+  HTTP Host header (no DNS rebinding).
 - Manual redirect loop (<= 3 hops, https:// port 443 only) with per-hop robots.txt check,
   per-hop host pacing/serialization (max 1 concurrent request per host), and fresh DNS
   validation/IP pinning on every hop. Fails closed; never retries without hop_guard.
@@ -15,7 +16,7 @@ Security controls:
 - Timeout note (honest scope): DNS (`getaddrinfo`) and TLS/header reads are bounded by the
   10s per-operation socket timeout (not a hard cross-thread OS deadline); response body reads
   enforce the 20s monotonic wall-clock deadline via `read1()` + live socket timeout clamping.
-- Fail-closed robots.txt: only 404/410 allow when absent; 401/403/429 deny/defer;
+- Fail-closed robots.txt: only 404/410 allow when absent (body skipped); 401/403/429 deny/defer;
   HTML/challenge/non-plain-text 200 responses, UTF-8/NUL errors, and excessive Crawl-delay
   fail closed; UTF-8 BOM handled via `utf-8-sig`.
 - Fails closed on corrupt cache (`CacheError`) instead of wiping previous history.
@@ -39,7 +40,7 @@ import urllib.robotparser
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterator, Sequence
 from urllib.parse import urljoin, urlsplit
 
 from . import __version__
@@ -54,6 +55,7 @@ USER_AGENT = (
 )
 MAX_FEED_BYTES = 2 * 1024 * 1024
 MAX_ROBOTS_BYTES = 256 * 1024
+MAX_HEADER_LEN = 256
 CONNECT_READ_TIMEOUT_SEC = 10.0
 MAX_TOTAL_READ_SEC = 20.0
 ALLOWED_HTTPS_PORT = 443
@@ -62,6 +64,11 @@ MAX_WORKERS = 4
 MIN_HOST_SPACING_SEC = 1.5
 MAX_CRAWL_DELAY_SEC = 10.0
 CONSECUTIVE_FAIL_STALE_THRESHOLD = 3
+DEFAULT_FEED_ACCEPT = (
+    "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.1"
+)
+ROBOTS_ACCEPT = "text/plain, */*;q=0.1"
+ROBOTS_NO_BODY_STATUSES = frozenset({401, 403, 404, 410, 429})
 
 _NAT64_NETS = (
     ipaddress.IPv6Network("64:ff9b::/96"),
@@ -88,9 +95,10 @@ class FetchTimeoutError(Exception):
 class RobotsPolicyError(Exception):
     """Raised when robots.txt disallows or cannot be safely verified for a hop."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, error_class: str | None = None) -> None:
         self.code = code
         self.message = message
+        self.error_class = error_class
         super().__init__(f"{code}: {message}")
 
 
@@ -100,6 +108,23 @@ class FetchResponse:
     headers: dict[str, str]
     body: bytes
     final_url: str
+
+
+def _normalize_error_class(exc: BaseException) -> str:
+    """Return a safe count-only error class token with zero raw messages, URLs, or IPs."""
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return "SSLCertVerificationError"
+    if isinstance(exc, ssl.SSLError):
+        return f"SSLError({type(exc).__name__})"
+    if isinstance(exc, OSError) and exc.errno is not None:
+        return f"{type(exc).__name__}(errno={exc.errno})"
+    return type(exc).__name__
+
+
+def _safe_header_val(val: str | None) -> str | None:
+    if isinstance(val, str) and len(val) <= MAX_HEADER_LEN:
+        return val
+    return None
 
 
 def _is_prohibited_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -157,8 +182,11 @@ def _validate_https_url(url: str) -> tuple[str, int, str]:
     return host, ALLOWED_HTTPS_PORT, path
 
 
-def resolve_and_validate_public_ip(host: str, port: int = ALLOWED_HTTPS_PORT) -> str:
-    """Resolve DNS once and reject the host if ANY resolved address is prohibited."""
+def resolve_and_validate_public_ips(host: str, port: int = ALLOWED_HTTPS_PORT) -> list[str]:
+    """Resolve DNS once and reject the host if ANY resolved address is prohibited.
+
+    Returns all deduplicated validated public IPs in resolver order.
+    """
     if port != ALLOWED_HTTPS_PORT:
         raise FetchSecurityError(f"Only HTTPS port {ALLOWED_HTTPS_PORT} is allowed (got {port}).")
     if "%" in host:
@@ -172,7 +200,7 @@ def resolve_and_validate_public_ip(host: str, port: int = ALLOWED_HTTPS_PORT) ->
         is_literal = False
 
     if is_literal:
-        return _validate_single_ip(host)
+        return [_validate_single_ip(host)]
 
     infos = socket.getaddrinfo(
         host,
@@ -184,44 +212,73 @@ def resolve_and_validate_public_ip(host: str, port: int = ALLOWED_HTTPS_PORT) ->
         raise FetchSecurityError(f"DNS returned no addresses for {host}")
 
     validated: list[str] = []
+    seen: set[str] = set()
     for _family, _socktype, _proto, _canonname, sockaddr in infos:
-        validated.append(_validate_single_ip(str(sockaddr[0])))
+        ip_str = _validate_single_ip(str(sockaddr[0]))
+        if ip_str not in seen:
+            seen.add(ip_str)
+            validated.append(ip_str)
 
-    return validated[0]
+    return validated
+
+
+def resolve_and_validate_public_ip(host: str, port: int = ALLOWED_HTTPS_PORT) -> str:
+    """Return the first validated public IP (rejects host if ANY address is prohibited)."""
+    return resolve_and_validate_public_ips(host, port)[0]
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPSConnection connecting to an exact pre-validated IP while preserving SNI & Host."""
+    """HTTPSConnection connecting only to pre-validated IPs while preserving SNI & Host."""
 
     def __init__(
         self,
         host: str,
         port: int,
-        pinned_ip: str,
+        pinned_ip: str | Sequence[str],
         timeout: float = CONNECT_READ_TIMEOUT_SEC,
         ssl_context: ssl.SSLContext | None = None,
+        deadline: float | None = None,
     ) -> None:
         super().__init__(host=host, port=port, timeout=timeout, context=ssl_context)
-        self._pinned_ip = pinned_ip
+        self._pinned_ips: tuple[str, ...] = (
+            (pinned_ip,) if isinstance(pinned_ip, str) else tuple(pinned_ip)
+        )
+        self._deadline = deadline
 
     def connect(self) -> None:
-        raw_sock = socket.create_connection((self._pinned_ip, self.port), timeout=self.timeout)
-        try:
-            tls_sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
-        except Exception:
-            raw_sock.close()
-            raise
-        self.sock = tls_sock
+        last_exc: Exception | None = None
+        for ip in self._pinned_ips:
+            per_attempt_timeout = _remaining_timeout(self._deadline, float(self.timeout or CONNECT_READ_TIMEOUT_SEC))
+            try:
+                raw_sock = socket.create_connection((ip, self.port), timeout=per_attempt_timeout)
+            except OSError as exc:
+                last_exc = exc
+                continue
+            try:
+                tls_sock = self._context.wrap_socket(raw_sock, server_hostname=self.host)
+            except Exception:
+                raw_sock.close()
+                raise
+            self.sock = tls_sock
+            return
+        if last_exc is not None:
+            raise last_exc
+        raise FetchSecurityError("No validated public IPs available for connection.")
 
 
 def _extract_live_socket(resp: Any, fallback_sock: Any = None) -> Any:
-    """Return underlying socket even after `Connection: close` clears `HTTPSConnection.sock`."""
+    """Return underlying socket only if still open."""
     fp = getattr(resp, "fp", None)
     raw = getattr(fp, "raw", None)
     sock = getattr(raw, "_sock", None)
     if sock is not None:
         return sock
     return fallback_sock
+
+
+def _is_resp_closed(resp: Any) -> bool:
+    isclosed = getattr(resp, "isclosed", None)
+    return bool(isclosed()) if callable(isclosed) else False
 
 
 def _remaining_timeout(deadline: float | None, per_op_timeout: float) -> float:
@@ -241,17 +298,21 @@ def _read_bounded(
     sock: Any = None,
     per_op_timeout: float = CONNECT_READ_TIMEOUT_SEC,
 ) -> bytes:
-    """Read response body using `read1()` so slow-trickle packets trip the deadline."""
+    """Read response body using `read1()` without touching closed sockets after EOF/Length=0."""
     chunks: list[bytes] = []
     total = 0
     read_fn = getattr(resp, "read1", None) or resp.read
-    live_sock = _extract_live_socket(resp, fallback_sock=sock)
 
     while True:
+        if _is_resp_closed(resp):
+            break
         if deadline is not None:
             remaining = _remaining_timeout(deadline, per_op_timeout)
+            live_sock = _extract_live_socket(resp, fallback_sock=sock)
             if live_sock is not None and hasattr(live_sock, "settimeout"):
-                live_sock.settimeout(remaining)
+                fileno_fn = getattr(live_sock, "fileno", None)
+                if not callable(fileno_fn) or fileno_fn() != -1:
+                    live_sock.settimeout(remaining)
         try:
             chunk = read_fn(16384)
         except (TimeoutError, socket.timeout) as exc:
@@ -264,6 +325,8 @@ def _read_bounded(
         if total > max_bytes:
             raise FetchSizeError(f"Response body exceeded limit of {max_bytes} bytes.")
         chunks.append(chunk)
+        if _is_resp_closed(resp):
+            break
         if deadline is not None and time.monotonic() >= deadline:
             raise FetchTimeoutError("Request exceeded total wall-clock deadline.")
     return b"".join(chunks)
@@ -279,6 +342,8 @@ def fetch_pinned_https(
     total_timeout: float = MAX_TOTAL_READ_SEC,
     max_redirects: int = MAX_REDIRECTS,
     user_agent: str = USER_AGENT,
+    accept: str = DEFAULT_FEED_ACCEPT,
+    skip_body_statuses: frozenset[int] = frozenset(),
     hop_guard: Callable[[str], contextlib.AbstractContextManager[None] | None] | None = None,
 ) -> FetchResponse:
     """Fetch an HTTPS (port 443) URL with pinned IPs, per-hop guard, and body deadline."""
@@ -294,11 +359,12 @@ def fetch_pinned_https(
         cm = guard_cm if guard_cm is not None else contextlib.nullcontext()
         with cm:
             hop_timeout = _remaining_timeout(deadline, timeout)
-            pinned_ip = resolve_and_validate_public_ip(host, port)
+            pinned_ips = resolve_and_validate_public_ips(host, port)
+            pinned_arg: str | Sequence[str] = pinned_ips[0] if len(pinned_ips) == 1 else pinned_ips
 
             headers = {
                 "User-Agent": user_agent,
-                "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.1",
+                "Accept": accept,
                 "Accept-Encoding": "identity",
                 "Connection": "close",
             }
@@ -311,7 +377,7 @@ def fetch_pinned_https(
             conn = _PinnedHTTPSConnection(
                 host=host,
                 port=port,
-                pinned_ip=pinned_ip,
+                pinned_ip=pinned_arg,
                 timeout=hop_timeout,
                 ssl_context=ssl_ctx,
             )
@@ -332,8 +398,8 @@ def fetch_pinned_https(
                     current_url = next_url
                     continue
 
-                if status == 304:
-                    return FetchResponse(status=304, headers=resp_headers, body=b"", final_url=current_url)
+                if status == 304 or status in skip_body_statuses:
+                    return FetchResponse(status=status, headers=resp_headers, body=b"", final_url=current_url)
 
                 cl = resp_headers.get("content-length")
                 if cl and cl.isdigit() and int(cl) > max_bytes:
@@ -407,14 +473,14 @@ def _is_plain_text_robots_response(resp: FetchResponse) -> bool:
 
 
 class _RobotsCache:
-    """Fail-closed, single-flight per-origin robots.txt cache."""
+    """Fail-closed, single-flight per-origin robots.txt cache with safe error classes."""
 
     def __init__(self, pacer: _HostPacer, fetcher=fetch_pinned_https) -> None:
         self._pacer = pacer
         self._fetcher = fetcher
         self._meta_lock = threading.Lock()
         self._host_locks: dict[str, threading.Lock] = {}
-        self._cache: dict[str, tuple[str, urllib.robotparser.RobotFileParser | None]] = {}
+        self._cache: dict[str, tuple[str, urllib.robotparser.RobotFileParser | None, str | None]] = {}
 
     def _get_host_lock(self, host: str) -> threading.Lock:
         with self._meta_lock:
@@ -424,7 +490,7 @@ class _RobotsCache:
                 self._host_locks[host] = lock
             return lock
 
-    def check_allowed(self, url: str) -> tuple[bool, str]:
+    def check_allowed_detail(self, url: str) -> tuple[bool, str, str | None]:
         host, _port, _path = _validate_https_url(url)
         with self._meta_lock:
             cached = self._cache.get(host)
@@ -437,14 +503,20 @@ class _RobotsCache:
                     with self._meta_lock:
                         self._cache[host] = cached
 
-        mode, rp = cached
+        mode, rp, err_class = cached
         if mode in ("access_denied", "robots_unavailable", "robots_crawl_delay_exceeded"):
-            return False, mode
+            return False, mode, err_class
         if rp is not None and not rp.can_fetch(USER_AGENT, url):
-            return False, "robots_disallowed"
-        return True, "ok"
+            return False, "robots_disallowed", "robots:disallow"
+        return True, "ok", None
 
-    def _fetch_and_parse(self, host: str) -> tuple[str, urllib.robotparser.RobotFileParser | None]:
+    def check_allowed(self, url: str) -> tuple[bool, str]:
+        allowed, reason, _err_class = self.check_allowed_detail(url)
+        return allowed, reason
+
+    def _fetch_and_parse(
+        self, host: str
+    ) -> tuple[str, urllib.robotparser.RobotFileParser | None, str | None]:
         robots_url = f"https://{host}/robots.txt"
 
         def _pace_robots_hop(hop_url: str) -> contextlib.AbstractContextManager[None]:
@@ -452,32 +524,41 @@ class _RobotsCache:
             return self._pacer.acquire(hop_host)
 
         try:
-            resp = self._fetcher(
-                robots_url,
-                max_bytes=MAX_ROBOTS_BYTES,
-                hop_guard=_pace_robots_hop,
-            )
+            if self._fetcher is fetch_pinned_https:
+                resp = self._fetcher(
+                    robots_url,
+                    max_bytes=MAX_ROBOTS_BYTES,
+                    accept=ROBOTS_ACCEPT,
+                    skip_body_statuses=ROBOTS_NO_BODY_STATUSES,
+                    hop_guard=_pace_robots_hop,
+                )
+            else:
+                resp = self._fetcher(
+                    robots_url,
+                    max_bytes=MAX_ROBOTS_BYTES,
+                    hop_guard=_pace_robots_hop,
+                )
             if resp.status == 200:
                 if not _is_plain_text_robots_response(resp):
-                    return ("robots_unavailable", None)
+                    return ("robots_unavailable", None, "robots:non_plain_text")
                 text = resp.body.decode("utf-8-sig")
                 if _HTML_CHALLENGE_RE.search(text[:2048]):
-                    return ("robots_unavailable", None)
+                    return ("robots_unavailable", None, "robots:html_challenge")
                 rp = urllib.robotparser.RobotFileParser()
                 rp.parse(text.splitlines())
                 delay = rp.crawl_delay(USER_AGENT)
                 if delay is not None:
                     if float(delay) > MAX_CRAWL_DELAY_SEC:
-                        return ("robots_crawl_delay_exceeded", None)
+                        return ("robots_crawl_delay_exceeded", None, "robots:crawl_delay_exceeded")
                     self._pacer.set_crawl_delay(host, float(delay))
-                return ("ok", rp)
+                return ("ok", rp, None)
             if resp.status in (404, 410):
-                return ("not_found_allow", None)
+                return ("not_found_allow", None, None)
             if resp.status in (401, 403, 429):
-                return ("access_denied", None)
-            return ("robots_unavailable", None)
-        except Exception:
-            return ("robots_unavailable", None)
+                return ("access_denied", None, f"robots:HTTP_{resp.status}")
+            return ("robots_unavailable", None, f"robots:HTTP_{resp.status}")
+        except Exception as exc:
+            return ("robots_unavailable", None, f"robots:{_normalize_error_class(exc)}")
 
 
 def _refresh_one_source(
@@ -488,12 +569,12 @@ def _refresh_one_source(
     robots: _RobotsCache,
     now_iso: str,
     fetcher=fetch_pinned_https,
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+) -> tuple[dict[str, Any], list[dict[str, Any]], str | None]:
     assert rec.rss_url is not None
     prev_fail = int(prev_health.get("consecutive_failures", 0)) if prev_health else 0
     prev_success = prev_health.get("last_success_at") if prev_health else None
-    prev_etag = prev_health.get("etag") if prev_health else None
-    prev_last_mod = prev_health.get("last_modified") if prev_health else None
+    prev_etag = _safe_header_val(prev_health.get("etag")) if prev_health else None
+    prev_last_mod = _safe_header_val(prev_health.get("last_modified")) if prev_health else None
     first_seen_map = {
         str(it["item_id"]): str(it.get("first_seen_at", it.get("fetched_at", now_iso)))
         for it in prev_items
@@ -501,9 +582,9 @@ def _refresh_one_source(
 
     def _hop_guard(hop_url: str) -> contextlib.AbstractContextManager[None]:
         hop_host, _hp, _hpath = _validate_https_url(hop_url)
-        allowed, reason = robots.check_allowed(hop_url)
+        allowed, reason, err_class = robots.check_allowed_detail(hop_url)
         if not allowed:
-            raise RobotsPolicyError(reason, f"robots policy denied hop: {reason}")
+            raise RobotsPolicyError(reason, f"robots policy denied hop: {reason}", error_class=err_class)
         return pacer.acquire(hop_host)
 
     try:
@@ -535,6 +616,7 @@ def _refresh_one_source(
                 "stale_reason": exc.code,
             },
             prev_items,
+            exc.error_class or f"robots:{exc.code}",
         )
     except (FetchSecurityError, FetchSizeError, FetchTimeoutError) as exc:
         failures = prev_fail + 1
@@ -560,8 +642,9 @@ def _refresh_one_source(
                 "stale_reason": reason,
             },
             prev_items,
+            f"feed:{_normalize_error_class(exc)}",
         )
-    except Exception:
+    except Exception as exc:
         failures = prev_fail + 1
         return (
             {
@@ -579,6 +662,7 @@ def _refresh_one_source(
                 "stale_reason": "feed_failing",
             },
             prev_items,
+            f"feed:{_normalize_error_class(exc)}",
         )
 
     if resp.status == 304:
@@ -591,13 +675,14 @@ def _refresh_one_source(
                 "last_checked_at": now_iso,
                 "last_success_at": now_iso,
                 "http_status": 304,
-                "etag": resp.headers.get("etag") or prev_etag,
-                "last_modified": resp.headers.get("last-modified") or prev_last_mod,
+                "etag": _safe_header_val(resp.headers.get("etag")) or prev_etag,
+                "last_modified": _safe_header_val(resp.headers.get("last-modified")) or prev_last_mod,
                 "consecutive_failures": 0,
                 "stale": False,
                 "stale_reason": None,
             },
             prev_items,
+            None,
         )
 
     if resp.status in (401, 403, 429):
@@ -617,6 +702,7 @@ def _refresh_one_source(
                 "stale_reason": "access_denied",
             },
             prev_items,
+            f"feed:HTTP_{resp.status}",
         )
 
     if resp.status != 200:
@@ -637,11 +723,12 @@ def _refresh_one_source(
                 "stale_reason": "http_error",
             },
             prev_items,
+            f"feed:HTTP_{resp.status}",
         )
 
     try:
         parsed = parse_feed_metadata(resp.body, base_url=resp.final_url, max_items=MAX_ITEMS_PER_SOURCE)
-    except FeedParseError:
+    except FeedParseError as exc:
         failures = prev_fail + 1
         return (
             {
@@ -659,6 +746,7 @@ def _refresh_one_source(
                 "stale_reason": "invalid_or_unsafe_feed",
             },
             prev_items,
+            f"feed:{_normalize_error_class(exc)}",
         )
 
     new_items: list[dict[str, Any]] = []
@@ -689,13 +777,14 @@ def _refresh_one_source(
             "last_checked_at": now_iso,
             "last_success_at": now_iso,
             "http_status": 200,
-            "etag": resp.headers.get("etag"),
-            "last_modified": resp.headers.get("last-modified"),
+            "etag": _safe_header_val(resp.headers.get("etag")),
+            "last_modified": _safe_header_val(resp.headers.get("last-modified")),
             "consecutive_failures": 0,
             "stale": False,
             "stale_reason": None,
         },
         new_items,
+        None,
     )
 
 
@@ -740,6 +829,8 @@ def run_refresh(
             "snapshot_written": False,
             "attempted_feeds": 0,
             "attempted_statuses": {},
+            "attempted_stale_reasons": {},
+            "attempted_error_classes": {},
             "skipped_non_https_feeds": skipped_non_https,
         }
 
@@ -760,6 +851,7 @@ def run_refresh(
     workers = max(1, min(max_workers, MAX_WORKERS))
     updated_health: dict[str, dict[str, Any]] = {}
     updated_items: dict[str, list[dict[str, Any]]] = {}
+    error_classes: dict[str, int] = {}
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         future_map = {
@@ -777,9 +869,11 @@ def run_refresh(
         }
         for fut in concurrent.futures.as_completed(future_map):
             rec = future_map[fut]
-            h_row, s_items = fut.result()
+            h_row, s_items, err_cls = fut.result()
             updated_health[rec.source_id] = h_row
             updated_items[rec.source_id] = s_items
+            if err_cls:
+                error_classes[err_cls] = error_classes.get(err_cls, 0) + 1
 
     merged_health: list[dict[str, Any]] = []
     merged_items: list[dict[str, Any]] = []
@@ -827,12 +921,18 @@ def run_refresh(
         collector_version=__version__,
     )
     attempted_statuses: dict[str, int] = {}
+    attempted_stale_reasons: dict[str, int] = {}
     for h in updated_health.values():
         st = h["status"]
         attempted_statuses[st] = attempted_statuses.get(st, 0) + 1
+        sr = h.get("stale_reason")
+        if sr:
+            attempted_stale_reasons[sr] = attempted_stale_reasons.get(sr, 0) + 1
     manifest["snapshot_written"] = True
     manifest["attempted_feeds"] = len(updated_health)
     manifest["attempted_statuses"] = dict(sorted(attempted_statuses.items()))
+    manifest["attempted_stale_reasons"] = dict(sorted(attempted_stale_reasons.items()))
+    manifest["attempted_error_classes"] = dict(sorted(error_classes.items()))
     manifest["skipped_non_https_feeds"] = skipped_non_https
     return manifest
 
@@ -894,10 +994,16 @@ def main(argv: list[str] | None = None) -> None:
             f"({result['skipped_non_https_feeds']} non-HTTPS skipped); snapshot unchanged."
         )
     else:
+        statuses = result["attempted_statuses"]
+        succeeded = statuses.get("healthy", 0) + statuses.get("not_modified", 0)
+        prefix = "WARN" if result["attempted_feeds"] > 0 and succeeded == 0 else "OK"
         print(
-            f"OK: snapshot={result['snapshot_id']} "
+            f"{prefix}: snapshot={result['snapshot_id']} "
             f"attempted={result['attempted_feeds']} "
-            f"statuses={result['attempted_statuses']} "
+            f"succeeded={succeeded} "
+            f"statuses={statuses} "
+            f"stale_reasons={result['attempted_stale_reasons']} "
+            f"error_classes={result['attempted_error_classes']} "
             f"cached_items={result['counts']['items_total']} "
             f"skipped_non_https={result['skipped_non_https_feeds']}"
         )

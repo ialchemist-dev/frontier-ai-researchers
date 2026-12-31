@@ -295,3 +295,50 @@ def test_collected_snapshot_dates_and_strict_cache_validation(tmp_path: Path):
     real_file.symlink_to(backup)
     with pytest.raises(CacheError, match="symlink"):
         load_snapshot(sym_dir, reg)
+
+
+def test_failed_only_snapshot_reports_no_successful_refresh_not_no_posts(tmp_path: Path):
+    reg = load_registry(REGISTRY_PATH)
+    feeds = [p for p in reg.people if p.source_status == "verified_feed"][:3]
+    failed_health = [
+        {
+            "source_id": p.source_id,
+            "person_id": p.person_id,
+            "status": "failed",
+            "fetch_policy": p.fetch_policy,
+            "last_checked_at": "2026-12-30T16:40:00Z",
+            "last_success_at": None,
+            "http_status": None,
+            "etag": None,
+            "last_modified": None,
+            "consecutive_failures": 1,
+            "stale": True,
+            "stale_reason": "robots_unavailable",
+        }
+        for p in feeds
+    ]
+    write_snapshot_atomic(
+        cache_dir=tmp_path,
+        snapshot_id="snap_20261230T164000_000001Z_fail03",
+        generated_at="2026-12-30T16:40:00Z",
+        registry_digest=reg.registry_digest,
+        items=[],
+        health_rows=failed_health,
+    )
+    engine = _make_engine(tmp_path, now_utc=dt.datetime(2026, 12, 30, 17, 0, tzinfo=dt.timezone.utc))
+    lu = engine.latest_updates()
+    assert lu["collection_state"] == "no_successful_refresh"
+    assert lu["items"] == []
+    assert "do NOT mean no posts exist" in lu["notice"]
+    assert lu["collection_coverage"] == {
+        "eligible_feeds": 94,
+        "succeeded_feeds": 0,
+        "failed_or_denied_feeds": 3,
+        "not_collected_feeds": 91,
+        "no_feed_people": 47,
+        "skipped_non_https_feeds": 1,
+    }
+
+    gp = engine.get_person(feeds[0].person_id)
+    assert "has not had a successful refresh yet" in gp["notice"]
+

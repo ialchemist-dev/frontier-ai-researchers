@@ -32,6 +32,7 @@ from frontier_ai_researchers.refresh import (
     _validate_https_url,
     fetch_pinned_https,
     resolve_and_validate_public_ip,
+    resolve_and_validate_public_ips,
     run_refresh,
 )
 from frontier_ai_researchers.registry import load_registry
@@ -123,6 +124,47 @@ def test_pinned_https_connection_uses_exact_ip_and_sni():
 
     cc.assert_called_once_with(("93.184.216.34", 443), timeout=5.0)
     fake_ctx.wrap_socket.assert_called_once_with(fake_raw_sock, server_hostname="blog.example.com")
+    assert conn.sock is fake_tls_sock
+
+
+def test_pinned_https_connection_falls_back_across_validated_ips():
+    fake_infos = [
+        (socket.AF_INET6, socket.SOCK_STREAM, 6, "dual.example.com", ("2606:2800:220:1:248:1893:25c8:1946", 443)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "dual.example.com", ("93.184.216.34", 443)),
+    ]
+    with patch("frontier_ai_researchers.refresh.socket.getaddrinfo", return_value=fake_infos) as gai:
+        ips = resolve_and_validate_public_ips("dual.example.com", 443)
+    assert gai.call_count == 1
+    assert ips == ["2606:2800:220:1:248:1893:25c8:1946", "93.184.216.34"]
+
+    fake_raw_sock = MagicMock()
+    fake_tls_sock = MagicMock()
+    fake_ctx = MagicMock(spec=ssl.SSLContext)
+    fake_ctx.wrap_socket.return_value = fake_tls_sock
+
+    attempts = []
+
+    def fake_create(addr, timeout=None):
+        attempts.append(addr)
+        if len(attempts) == 1:
+            raise OSError(51, "Network is unreachable")
+        return fake_raw_sock
+
+    with patch("frontier_ai_researchers.refresh.socket.create_connection", side_effect=fake_create):
+        conn = _PinnedHTTPSConnection(
+            host="dual.example.com",
+            port=443,
+            pinned_ip=ips,
+            timeout=5.0,
+            ssl_context=fake_ctx,
+        )
+        conn.connect()
+
+    assert attempts == [
+        ("2606:2800:220:1:248:1893:25c8:1946", 443),
+        ("93.184.216.34", 443),
+    ]
+    fake_ctx.wrap_socket.assert_called_once_with(fake_raw_sock, server_hostname="dual.example.com")
     assert conn.sock is fake_tls_sock
 
 
@@ -371,6 +413,86 @@ def test_body_size_and_real_socket_slow_trickle_deadline():
 
 
 @pytest.mark.parametrize(
+    "raw_http,expected_body",
+    [
+        # Exact EBADF regression: Content-Length > 0 with Connection: close!
+        (b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\nhello world", b"hello world"),
+        (b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", b""),
+        (
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+            b"5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n",
+            b"hello world",
+        ),
+        (b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\neof body", b"eof body"),
+    ],
+)
+def test_read_bounded_completes_cleanly_after_connection_close(raw_http: bytes, expected_body: bytes):
+    server_sock, client_sock = socket.socketpair()
+
+    def _send() -> None:
+        try:
+            server_sock.sendall(raw_http)
+        finally:
+            server_sock.close()
+
+    t = threading.Thread(target=_send, daemon=True)
+    t.start()
+    try:
+        resp = http.client.HTTPResponse(client_sock)
+        resp.begin()
+        # Simulate HTTPSConnection.getresponse() closing its handle on Connection: close.
+        client_sock.close()
+        body = _read_bounded(
+            resp,
+            max_bytes=1024,
+            deadline=time.monotonic() + 5.0,
+            per_op_timeout=2.0,
+        )
+        assert body == expected_body
+    finally:
+        resp.close()
+        t.join(timeout=1.0)
+
+
+def test_robots_404_skips_oversized_body():
+    server_sock, client_sock = socket.socketpair()
+    payload = (
+        b"HTTP/1.1 404 Not Found\r\n"
+        b"Content-Type: text/html\r\n"
+        b"Content-Length: 400000\r\n"
+        b"Connection: close\r\n\r\n"
+        + b"x" * 100
+    )
+
+    def _send() -> None:
+        try:
+            server_sock.sendall(payload)
+        finally:
+            server_sock.close()
+
+    t = threading.Thread(target=_send, daemon=True)
+    t.start()
+    try:
+        resp = http.client.HTTPResponse(client_sock)
+        resp.begin()
+        fake_conn = MagicMock()
+        fake_conn.getresponse.return_value = resp
+        fake_conn.sock = client_sock
+        fake_dns = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        with (
+            patch("frontier_ai_researchers.refresh.socket.getaddrinfo", return_value=fake_dns),
+            patch("frontier_ai_researchers.refresh._PinnedHTTPSConnection", return_value=fake_conn),
+        ):
+            robots = _RobotsCache(pacer=_HostPacer(min_spacing=0.0))
+            allowed, reason = robots.check_allowed("https://example.org/feed.xml")
+        assert (allowed, reason) == (True, "ok")
+    finally:
+        resp.close()
+        client_sock.close()
+        t.join(timeout=1.0)
+
+
+@pytest.mark.parametrize(
     "status,headers,body,expected_allowed,expected_reason",
     [
         (404, {}, b"", True, "ok"),
@@ -405,7 +527,7 @@ def test_robots_fail_closed_semantics(
 @pytest.mark.parametrize(
     "unsafe_xml",
     [
-        b'<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><rss>&xxe;</rss>',
+        b'<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "https://dtd-sentinel.example/external.ent">]><rss>&xxe;</rss>',
         b'<?xml version="1.0"?><!doctype html><html></html>',
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><rss/>'.encode("utf-16"),
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><rss/>'.encode("utf-32-le"),
@@ -454,6 +576,21 @@ def test_feed_parser_url_safety_script_suppression_and_naive_dates():
     assert items[0]["canonical_url"] == "https://blog.example.com/posts/1"
     assert items[1]["canonical_url"] == "https://blog.example.com/posts/2"
     assert items[1]["published_at"] is None
+
+    # UTF-8 BOM feed + <!DOCTYPE html> inside CDATA/description MUST succeed (no false positive)!
+    bom_cdata_rss = (
+        b"\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+        b"<rss version=\"2.0\"><channel><title>BOM Test</title>"
+        b"<item>"
+        b"<title>Unclosed &lt;p tag sanitized</title>"
+        b"<link>https://blog.example.com/posts/bom</link>"
+        b"<description><![CDATA[Example snippet: <!DOCTYPE html><html></html>]]></description>"
+        b"</item></channel></rss>"
+    )
+    bom_items = parse_feed_metadata(bom_cdata_rss, base_url="https://blog.example.com/feed.xml")
+    assert len(bom_items) == 1
+    assert "<p" not in bom_items[0]["title"].lower()
+    assert bom_items[0]["canonical_url"] == "https://blog.example.com/posts/bom"
 
 
 def test_mixed_refresh_back_to_back_ids_corrupt_cache_fail_closed_and_noop(tmp_path: Path):
@@ -504,3 +641,38 @@ def test_mixed_refresh_back_to_back_ids_corrupt_cache_fail_closed_and_noop(tmp_p
     (tmp_path / "snapshots" / m2["snapshot_id"] / "latest_updates.json").write_text("corrupt", encoding="utf-8")
     with pytest.raises(CacheError):
         run_refresh(reg, tmp_path, person_ids=[p1.person_id], fetcher=seed_fetcher)
+
+    # Fresh cache: verify safe count-only stale_reasons & error_classes + oversized header drop.
+    diag_dir = tmp_path / "diag_cache"
+
+    def err_fetcher(url, etag=None, last_modified=None, max_bytes=0, hop_guard=None):
+        if url.endswith("/robots.txt"):
+            raise OSError(9, "Bad file descriptor")
+        if hop_guard is not None:
+            cm = hop_guard(url)
+            if cm is not None:
+                with cm:
+                    raise AssertionError("Should not reach feed fetch")
+        raise AssertionError("Should not reach feed fetch")
+
+    m_err = run_refresh(reg, diag_dir, person_ids=[p1.person_id], fetcher=err_fetcher)
+    assert m_err["attempted_statuses"] == {"failed": 1}
+    assert m_err["attempted_stale_reasons"] == {"robots_unavailable": 1}
+    assert m_err["attempted_error_classes"] == {"robots:OSError(errno=9)": 1}
+
+    hdr_dir = tmp_path / "hdr_cache"
+
+    def big_hdr_fetcher(url, etag=None, last_modified=None, max_bytes=0, hop_guard=None):
+        if url.endswith("/robots.txt"):
+            return FetchResponse(status=404, headers={}, body=b"", final_url=url)
+        return FetchResponse(
+            status=200,
+            headers={"etag": '"' + "e" * 300 + '"', "last-modified": "x" * 300},
+            body=rss_p1,
+            final_url=url,
+        )
+
+    run_refresh(reg, hdr_dir, person_ids=[p1.person_id], fetcher=big_hdr_fetcher)
+    hdr_snap = load_snapshot(hdr_dir, reg)
+    assert hdr_snap.health_by_source[p1.source_id]["etag"] is None
+    assert hdr_snap.health_by_source[p1.source_id]["last_modified"] is None

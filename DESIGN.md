@@ -167,7 +167,7 @@ Every timestamp has one unambiguous meaning:
 - **v0.2+ (optional):** Read-only hosted **Streamable HTTP** endpoint serving the exact same immutable snapshot (with rate limiting, strict `Origin`/Host validation, and read-only SQLite mode).
 
 ### 7.3 Tool Contracts (Read-Only)
-All tools reject unknown/arbitrary `url` parameters with `UNSUPPORTED_PARAMETER`. Every list/query tool (`list_people`, `latest_updates`, `get_source_health`) enforces bounded pagination (`limit` default `20`, range `1–100`, optional opaque `cursor`). Cursors are URL-safe base64 JSON tokens encoding `{offset, snapshot_id}` and are **strictly validated**: malformed tokens, mismatched `snapshot_id`, negative offsets, and out-of-range offsets must fail explicitly with `INVALID_CURSOR` or `SNAPSHOT_MISMATCH`.
+All tools reject unknown/arbitrary `url` parameters with `UNSUPPORTED_PARAMETER`. Every list/query tool (`list_people`, `latest_updates`, `get_source_health`) enforces bounded pagination (`limit` default `20`, range `1–100`, optional opaque `cursor`). Cursors are URL-safe base64 JSON tokens encoding `{offset, snapshot_id, query_hash}` and are **strictly validated**: malformed tokens, mismatched `snapshot_id`, mismatched `query_hash`, negative offsets, and out-of-range offsets must fail explicitly with `INVALID_CURSOR`, `SNAPSHOT_MISMATCH`, or `CURSOR_QUERY_MISMATCH`.
 
 1. **`list_people(company?, role_track?, topic?, affiliation_status?, query?, limit=20, cursor?)`**
    - Searches/lists registered people with matching affiliation summary, `affiliation_stale` boolean, `source_statuses[]`, and `verified_feed_count`.

@@ -1,9 +1,12 @@
 """Safe, metadata-only RSS 2.0 / Atom 1.0 / RSS 1.0 XML feed parser (pure stdlib).
 
 Security & data-minimization guarantees:
-- Rejects any payload containing <!DOCTYPE or <!ENTITY before XML parsing (XXE / DTD bombs),
-  checking 4-byte UTF-32 BOMs before 2-byte UTF-16 BOMs.
-- Strips HTML tags and suppresses <script>/<style> inner text; plain-text titles <= 300 chars.
+- Rejects real DOCTYPE / ENTITY / external-entity declarations via Expat handlers before
+  expansion (in UTF-8/UTF-16/UTF-32), without false-positiving on `<!DOCTYPE html>` strings
+  inside `<description>` or `<![CDATA[...]]>`.
+- Decodes UTF-8 payloads with `utf-8-sig` (handles leading UTF-8 BOM cleanly).
+- Strips HTML tags (including stray unclosed tags) and suppresses `<script>`/`<style>` inner
+  text; plain-text titles <= 300 chars.
 - Canonicalizes public https:// port-443 URLs only, rejecting oversized links, control chars,
   malformed ports, private/multicast/reserved/NAT64 IP literals, and credential-like query params.
 - Never fabricates dates from fetched_at and never invents UTC for naive datetimes with a time
@@ -18,6 +21,7 @@ import html
 import ipaddress
 import re
 import xml.etree.ElementTree as ET
+import xml.parsers.expat as expat
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
@@ -25,8 +29,8 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 MAX_TITLE_LEN = 300
 MAX_URL_LEN = 2048
 MAX_ITEMS_PER_SOURCE = 25
-_DTD_OR_ENTITY_RE = re.compile(rb"<!\s*(?:doctype|entity)\b", re.IGNORECASE)
-_DTD_OR_ENTITY_STR_RE = re.compile(r"<!\s*(?:doctype|entity)\b", re.IGNORECASE)
+_STRAY_HTML_TAG_RE = re.compile(r"<\s*/?\s*(?:script|div|p|html|body|iframe|style)\b", re.IGNORECASE)
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _TRACKING_PARAMS = frozenset(
     {
         "utm_source",
@@ -131,6 +135,8 @@ def clean_plain_text(raw: str | None, max_len: int = MAX_TITLE_LEN) -> str:
         text = "".join(extractor.parts)
     except Exception:
         text = html.unescape(raw)
+    text = _STRAY_HTML_TAG_RE.sub(" ", text)
+    text = _CONTROL_CHAR_RE.sub(" ", text)
     collapsed = " ".join(text.split())
     if len(collapsed) > max_len:
         return collapsed[: max_len - 1].rstrip() + "…"
@@ -250,23 +256,46 @@ def _atom_link(entry: ET.Element) -> str | None:
     return fallback
 
 
-def _reject_unsafe_xml(raw_bytes: bytes) -> str:
-    if _DTD_OR_ENTITY_RE.search(raw_bytes):
-        raise FeedParseError("XML payload rejected: DOCTYPE or ENTITY declarations are forbidden.")
+def _decode_xml_bytes(raw_bytes: bytes) -> str:
     # Check 4-byte UTF-32 BOMs BEFORE 2-byte UTF-16 BOMs so UTF-32 LE is not shadowed.
-    decoded: str
     if raw_bytes.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
-        decoded = raw_bytes.decode("utf-32", errors="replace")
-    elif raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
-        decoded = raw_bytes.decode("utf-16", errors="replace")
-    else:
-        try:
-            decoded = raw_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            decoded = raw_bytes.decode("latin-1", errors="replace")
-    if _DTD_OR_ENTITY_STR_RE.search(decoded):
+        return raw_bytes.decode("utf-32", errors="replace")
+    if raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw_bytes.decode("utf-16", errors="replace")
+    try:
+        return raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw_bytes.decode("latin-1", errors="replace")
+
+
+def _safe_xml_fromstring(raw_bytes: bytes) -> ET.Element:
+    """Validate XML via Expat DTD/entity handlers before calling ET.fromstring.
+
+    Using an explicit `xml.parsers.expat.ParserCreate()` pass ensures handlers always
+    run even when `xml.etree.ElementTree.XMLParser` uses the C `_elementtree` backend
+    (which does not expose `.parser`).
+    """
+    xml_text = _decode_xml_bytes(raw_bytes)
+    checker = expat.ParserCreate()
+
+    def _reject_dtd(*_args: Any, **_kwargs: Any) -> int:
         raise FeedParseError("XML payload rejected: DOCTYPE or ENTITY declarations are forbidden.")
-    return decoded
+
+    checker.StartDoctypeDeclHandler = _reject_dtd
+    checker.EntityDeclHandler = _reject_dtd
+    checker.UnparsedEntityDeclHandler = _reject_dtd
+    checker.ExternalEntityRefHandler = _reject_dtd
+    try:
+        checker.Parse(xml_text, True)
+    except FeedParseError:
+        raise
+    except expat.ExpatError as exc:
+        raise FeedParseError(f"Malformed feed XML: {exc}") from exc
+
+    try:
+        return ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise FeedParseError(f"Malformed feed XML: {exc}") from exc
 
 
 def parse_feed_metadata(
@@ -275,11 +304,7 @@ def parse_feed_metadata(
     max_items: int = MAX_ITEMS_PER_SOURCE,
 ) -> list[dict[str, Any]]:
     """Parse RSS/Atom bytes into bounded metadata-only dicts (no bodies/HTML)."""
-    xml_text = _reject_unsafe_xml(raw_bytes)
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError as exc:
-        raise FeedParseError(f"Malformed feed XML: {exc}") from exc
+    root = _safe_xml_fromstring(raw_bytes)
 
     root_name = _local_name(root.tag)
     entries: list[ET.Element] = []

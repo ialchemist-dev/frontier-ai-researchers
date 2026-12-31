@@ -51,6 +51,7 @@ python3 scripts/validate_design_fixtures.py
 ## Limitations & Status
 
 - **Verified client matrix:** Only the official `mcp==2.4.1` Python SDK `stdio` client has been tested automatically; Claude Desktop, Codex, and Antigravity GUI integrations have not been manually tested yet.
+- **Live refresh status:** The curated directory (`142` people, `95` verified feeds) and offline `stdio` MCP queries work. A bounded 3-source live refresh attempt on December 30, 2026 failed (`attempted=3, failed=3, cached_items=0`); a subsequent offline audit identified a deterministic closed-socket `read1()` bug (fixed and covered by offline socket tests). Local refresh remains **offline-verified only** — no real cached posts have been verified yet.
 - Only public professional writing sources are in scope; not an exhaustive employee roster or live affiliation check.
 - Automated scheduled collection and hosted Streamable HTTP are not enabled.
 - License selection is pending owner approval.

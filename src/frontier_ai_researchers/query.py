@@ -338,6 +338,11 @@ class QueryEngine:
                 "Feed updates have not been collected yet. Run `frontier-ai-researchers-refresh` "
                 "to populate the local metadata cache."
             )
+        elif rec.source_status == "verified_feed" and health.get("last_success_at") is None:
+            out["notice"] = (
+                f"This feed has not had a successful refresh yet (status={health['status']}). "
+                "Empty recent_updates does NOT mean no posts exist."
+            )
         return out
 
     @staticmethod
@@ -421,6 +426,37 @@ class QueryEngine:
         }
         qhash = _hash_query("latest_updates", filters)
 
+        scope_records = [
+            rec
+            for rec in self.registry.people
+            if (not person_id or rec.person_id == person_id)
+            and (not norm_company or rec.company == norm_company)
+            and (not source_type or rec.source_type == source_type)
+        ]
+        coverage = {
+            "eligible_feeds": 0,
+            "succeeded_feeds": 0,
+            "failed_or_denied_feeds": 0,
+            "not_collected_feeds": 0,
+            "no_feed_people": 0,
+            "skipped_non_https_feeds": 0,
+        }
+        for rec in scope_records:
+            h = self._health_for(rec)
+            st = h["status"]
+            if st == "no_feed":
+                coverage["no_feed_people"] += 1
+            elif st == "skipped_non_https":
+                coverage["skipped_non_https_feeds"] += 1
+            else:
+                coverage["eligible_feeds"] += 1
+                if h.get("last_success_at") is not None:
+                    coverage["succeeded_feeds"] += 1
+                elif st == "not_collected":
+                    coverage["not_collected_feeds"] += 1
+                else:
+                    coverage["failed_or_denied_feeds"] += 1
+
         if self.snapshot.collection_state != "collected":
             if cursor is not None:
                 self._decode_cursor(cursor, 0, qhash)
@@ -431,6 +467,7 @@ class QueryEngine:
                     "limit": limit,
                     "items": [],
                     "next_cursor": None,
+                    "collection_coverage": coverage,
                     "content_policy": "metadata_only",
                     "notice": (
                         "Updates are not collected yet (cache is empty). This does NOT mean no posts exist. "
@@ -479,9 +516,16 @@ class QueryEngine:
                 "limit": limit,
                 "items": formatted,
                 "next_cursor": next_cursor,
+                "collection_coverage": coverage,
                 "content_policy": "metadata_only",
             }
         )
+        if coverage["succeeded_feeds"] == 0:
+            out["collection_state"] = "no_successful_refresh"
+            out["notice"] = (
+                "No eligible feed in this scope has had a successful refresh yet. "
+                "Empty items do NOT mean no posts exist; check `get_source_health` or run `frontier-ai-researchers-refresh`."
+            )
         return out
 
     def get_source_health(
